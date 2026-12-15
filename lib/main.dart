@@ -478,6 +478,83 @@ class _MainShellState extends State<MainShell> {
     }
   }
 
+  Future<void> _renameUsername() async {
+    final controller = TextEditingController(text: _username);
+    String? dialogError;
+    final requestedUsername = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Ubah username'),
+          content: TextField(
+            controller: controller,
+            autofocus: true,
+            maxLength: 24,
+            textCapitalization: TextCapitalization.none,
+            decoration: InputDecoration(
+              labelText: 'Username',
+              prefixText: '@',
+              errorText: dialogError,
+              helperText: '3–24 karakter: huruf, angka, titik, garis bawah',
+            ),
+            onChanged: (value) => setDialogState(() {
+              dialogError =
+                  _usernameValidationError(value.trim().toLowerCase());
+            }),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              onPressed: () {
+                final username = controller.text.trim().toLowerCase();
+                final validationError = _usernameValidationError(username);
+                if (validationError != null) {
+                  setDialogState(() => dialogError = validationError);
+                  return;
+                }
+                Navigator.pop(dialogContext, username);
+              },
+              child: const Text('Simpan'),
+            ),
+          ],
+        ),
+      ),
+    );
+    controller.dispose();
+    if (requestedUsername == null || requestedUsername == _username) return;
+
+    try {
+      await supabase
+          .from('profiles')
+          .update({'username': requestedUsername}).eq('id', widget.userId);
+      if (mounted) {
+        setState(() => _username = requestedUsername);
+        _showMessage('Username berhasil diperbarui.');
+      }
+    } on PostgrestException catch (error) {
+      if (error.code == '23505') {
+        _showMessage('Username sudah digunakan. Coba nama lain.');
+      } else {
+        _showMessage('Username gagal diperbarui: ${error.message}');
+      }
+    } catch (error) {
+      _showMessage('Username gagal diperbarui: $error');
+    }
+  }
+
+  String? _usernameValidationError(String value) {
+    if (value.length < 3 || value.length > 24) {
+      return 'Username harus terdiri dari 3–24 karakter.';
+    }
+    if (!RegExp(r'^[a-z0-9_.]+$').hasMatch(value)) {
+      return 'Gunakan huruf, angka, titik, atau garis bawah.';
+    }
+    return null;
+  }
+
   void _showMessage(String message) {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
@@ -510,6 +587,7 @@ class _MainShellState extends State<MainShell> {
           discoverable: _discoverable,
           onShield: _saveShield,
           onDiscoverable: _saveDiscoverability,
+          onRenameUsername: _renameUsername,
           onSignOut: () => supabase.auth.signOut(),
         ),
     };
@@ -882,6 +960,7 @@ class ProfilePage extends StatelessWidget {
     required this.discoverable,
     required this.onShield,
     required this.onDiscoverable,
+    required this.onRenameUsername,
     required this.onSignOut,
   });
   final String username;
@@ -890,6 +969,7 @@ class ProfilePage extends StatelessWidget {
   final bool discoverable;
   final ValueChanged<bool> onShield;
   final ValueChanged<bool> onDiscoverable;
+  final VoidCallback onRenameUsername;
   final VoidCallback onSignOut;
 
   @override
@@ -944,6 +1024,11 @@ class ProfilePage extends StatelessWidget {
                       ),
                     ],
                   ),
+                ),
+                IconButton(
+                  tooltip: 'Ubah username',
+                  onPressed: onRenameUsername,
+                  icon: const Icon(Icons.edit_outlined, color: violet),
                 ),
               ],
             ),

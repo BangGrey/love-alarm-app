@@ -36,6 +36,7 @@ APK tersimpan di `build/app/outputs/flutter-apk/app-debug.apk`. Untuk membangun 
 ## Perilaku saat ini
 
 - Pengguna bisa mendaftar/masuk dengan email dan kata sandi Supabase.
+- Username bisa diubah dari tab **Saya**; format dan keunikan username divalidasi.
 - Profil hanya muncul di daftar Temukan setelah pemiliknya mengaktifkan **Bisa ditemukan**.
 - Perisai aktif secara default. Server menolak sinyal ketika Perisai penerima aktif.
 - Satu akun hanya dapat mengirim satu sinyal ke akun yang sama. Penerima bisa menyetujui atau menolak.
