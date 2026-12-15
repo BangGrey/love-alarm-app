@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'auth_deep_link_handler.dart';
 import 'update_service.dart';
 
 const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
@@ -28,7 +29,9 @@ Future<void> main() async {
   await Supabase.initialize(
     url: supabaseUrl,
     publishableKey: supabasePublishableKey,
+    authOptions: const FlutterAuthClientOptions(detectSessionInUri: false),
   );
+  await AuthDeepLinkHandler(Supabase.instance.client).start();
   runApp(const LoveAlarmApp());
 }
 
@@ -135,13 +138,30 @@ class _AuthPageState extends State<AuthPage> {
   final _username = TextEditingController();
   final _email = TextEditingController();
   final _password = TextEditingController();
+  StreamSubscription<String>? _authLinkSubscription;
   bool _createAccount = false;
   bool _loading = false;
   String? _error;
   String? _message;
 
   @override
+  void initState() {
+    super.initState();
+    _authLinkSubscription = authLinkMessages.stream.listen((message) {
+      if (!mounted) return;
+      setState(() {
+        _error = message.startsWith('Verifikasi email gagal') ||
+                message.startsWith('Tautan verifikasi')
+            ? message
+            : null;
+        _message = _error == null ? message : null;
+      });
+    });
+  }
+
+  @override
   void dispose() {
+    _authLinkSubscription?.cancel();
     _username.dispose();
     _email.dispose();
     _password.dispose();
