@@ -141,6 +141,7 @@ class _AuthPageState extends State<AuthPage> {
   StreamSubscription<String>? _authLinkSubscription;
   bool _createAccount = false;
   bool _loading = false;
+  bool _resendingConfirmation = false;
   String? _error;
   String? _message;
 
@@ -204,6 +205,34 @@ class _AuthPageState extends State<AuthPage> {
       if (mounted) setState(() => _error = 'Tidak dapat terhubung: $error');
     } finally {
       if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _resendConfirmation() async {
+    setState(() {
+      _resendingConfirmation = true;
+      _error = null;
+      _message = null;
+    });
+    try {
+      await supabase.auth.resend(
+        type: OtpType.signup,
+        email: _email.text.trim(),
+        emailRedirectTo: authRedirectUrl,
+      );
+      if (mounted) {
+        setState(() {
+          _message =
+              'Email verifikasi baru sudah dikirim. Buka tautan terbaru.';
+        });
+      }
+    } on AuthException catch (error) {
+      if (mounted) setState(() => _error = error.message);
+    } catch (error) {
+      if (mounted)
+        setState(() => _error = 'Tidak dapat mengirim email: $error');
+    } finally {
+      if (mounted) setState(() => _resendingConfirmation = false);
     }
   }
 
@@ -288,6 +317,22 @@ class _AuthPageState extends State<AuthPage> {
                       if (_error != null) ...[
                         const SizedBox(height: 4),
                         InlineNotice(text: _error!, error: true),
+                        if (_error!
+                            .toLowerCase()
+                            .contains('email not confirmed'))
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: TextButton(
+                              onPressed: _resendingConfirmation
+                                  ? null
+                                  : _resendConfirmation,
+                              child: Text(
+                                _resendingConfirmation
+                                    ? 'Mengirim email…'
+                                    : 'Kirim ulang email verifikasi',
+                              ),
+                            ),
+                          ),
                       ],
                       if (_message != null) ...[
                         const SizedBox(height: 4),
